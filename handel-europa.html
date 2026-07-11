@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Handel Europa — gra strategiczna</title>
+<style>
+  :root {
+    --bg: #0f1a24;
+    --panel: #16283a;
+    --panel2: #1d3348;
+    --line: #2b4a63;
+    --text: #e7eef5;
+    --muted: #93a9bd;
+    --gold: #e8c15a;
+    --good: #5fbf7f;
+    --bad: #d9686a;
+    --accent: #4fa3e0;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 14px; }
+
+  #app {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 16px;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 18px;
+  }
+  @media (max-width: 950px) {
+    #app { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px;
+  }
+
+  #mapWrap { position: relative; }
+  svg { width: 100%; height: auto; display: block; background: #0c1721; border-radius: 8px; }
+  .route-line { stroke: #2b4a63; stroke-width: 2; }
+  .route-line.reachable { stroke: var(--accent); stroke-width: 2.5; }
+  .city-dot { stroke: #0c1721; stroke-width: 2; cursor: pointer; transition: r 0.15s; }
+  .city-dot:hover { r: 10; }
+  .city-dot.current { fill: var(--gold); }
+  .city-dot.reachable { fill: var(--accent); }
+  .city-dot.far { fill: #3a5062; cursor: not-allowed; }
+  .city-label { fill: var(--text); font-size: 12px; pointer-events: none; user-select: none; }
+  .city-label.current { fill: var(--gold); font-weight: bold; }
+
+  .statbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  .stat {
+    background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 12px; min-width: 90px;
+  }
+  .stat .label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .stat .value { font-size: 1.15rem; font-weight: 600; }
+  .stat .value.gold { color: var(--gold); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { padding: 6px 4px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; font-size: 0.75rem; text-transform: uppercase; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .trend-up { color: var(--bad); }
+  .trend-down { color: var(--good); }
+
+  button {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 9px; font-size: 0.8rem; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btnrow { display: flex; gap: 4px; justify-content: flex-end; }
+
+  #log {
+    height: 150px; overflow-y: auto; font-size: 0.82rem;
+    background: #0c1721; border-radius: 6px; padding: 8px 10px;
+    border: 1px solid var(--line);
+  }
+  #log div { margin-bottom: 4px; color: var(--muted); }
+  #log div.event { color: var(--bad); }
+  #log div.trade { color: var(--good); }
+  #log div.travel { color: var(--accent); }
+
+  .section-title { font-size: 0.95rem; margin: 0 0 8px; color: var(--muted); }
+  #travelHint { font-size: 0.8rem; color: var(--muted); margin-top: 6px; min-height: 1.2em; }
+
+  #gameOver {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    align-items: center; justify-content: center; z-index: 10;
+  }
+  #gameOver .box {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 28px 34px; text-align: center; max-width: 380px;
+  }
+  #gameOver .box h2 { color: var(--gold); margin-top: 0; }
+  #gameOver .box .score { font-size: 2rem; font-weight: 700; color: var(--gold); margin: 10px 0; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div>
+    <h1>🗺️ Handel Europa</h1>
+    <div class="subtitle">Kupuj tanio, sprzedawaj drogo. Podróżuj po Europie i pomnóż swój majątek zanim skończą się dni.</div>
+
+    <div class="panel" id="mapWrap">
+      <div class="section-title">Mapa szlaków handlowych</div>
+      <svg id="map" viewBox="0 0 640 520"></svg>
+      <div id="travelHint">Kliknij podświetlone miasto, aby do niego podróżować.</div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <div class="statbar">
+        <div class="stat"><div class="label">Dzień</div><div class="value" id="stDay">1 / 40</div></div>
+        <div class="stat"><div class="label">Złoto</div><div class="value gold" id="stGold">500</div></div>
+        <div class="stat"><div class="label">Ładunek</div><div class="value" id="stCargo">0 / 100</div></div>
+        <div class="stat"><div class="label">Miasto</div><div class="value" id="stCity">—</div></div>
+      </div>
+
+      <div class="section-title">Rynek — <span id="marketCity"></span></div>
+      <table>
+        <thead>
+          <tr><th>Towar</th><th class="num">Cena</th><th class="num">Masz</th><th></th></tr>
+        </thead>
+        <tbody id="marketBody"></tbody>
+      </table>
+
+      <div style="margin-top:14px; display:flex; justify-content: space-between; align-items:center;">
+        <div class="section-title" style="margin:0;">Dziennik</div>
+        <button id="btnRestart">Nowa gra</button>
+      </div>
+      <div id="log"></div>
+    </div>
+  </div>
+</div>
+
+<div id="gameOver">
+  <div class="box">
+    <h2>Koniec podróży</h2>
+    <div>Kupiec zakończył handel w mieście <b id="goCity"></b>.</div>
+    <div class="score" id="goScore"></div>
+    <div id="goRank" style="color:var(--muted); margin-bottom:14px;"></div>
+    <button id="btnRestart2">Zagraj ponownie</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Dane gry ----------
+
+  const GOODS = [
+    { id: "zboze",     name: "Zboże",      base: 10 },
+    { id: "wino",      name: "Wino",       base: 25 },
+    { id: "welna",     name: "Wełna",      base: 18 },
+    { id: "sukno",     name: "Sukno",      base: 30 },
+    { id: "przyprawy", name: "Przyprawy",  base: 60 },
+    { id: "futra",     name: "Futra",      base: 45 },
+    { id: "sol",       name: "Sól",        base: 15 },
+    { id: "zelazo",    name: "Żelazo",     base: 35 },
+  ];
+
+  const CITIES = [
+    { id: "lis", name: "Lizbona",    x: 60,  y: 460, produces: "wino",      demands: "sukno" },
+    { id: "mad", name: "Madryt",     x: 150, y: 420, produces: "welna",     demands: "przyprawy" },
+    { id: "lon", name: "Londyn",     x: 300, y: 170, produces: "welna",     demands: "wino" },
+    { id: "par", name: "Paryż",      x: 330, y: 260, produces: "sukno",     demands: "welna" },
+    { id: "ams", name: "Amsterdam",  x: 390, y: 210, produces: "przyprawy", demands: "zboze" },
+    { id: "ham", name: "Hamburg",    x: 450, y: 170, produces: "zboze",     demands: "futra" },
+    { id: "ber", name: "Berlin",     x: 490, y: 200, produces: "zelazo",    demands: "wino" },
+    { id: "gda", name: "Gdańsk",     x: 560, y: 165, produces: "zboze",     demands: "sukno" },
+    { id: "war", name: "Warszawa",   x: 580, y: 235, produces: "futra",     demands: "sol" },
+    { id: "wie", name: "Wiedeń",     x: 530, y: 290, produces: "sol",       demands: "przyprawy" },
+    { id: "wen", name: "Wenecja",    x: 480, y: 345, produces: "przyprawy", demands: "zelazo" },
+    { id: "rzy", name: "Rzym",       x: 500, y: 415, produces: "wino",     demands: "futra" },
+    { id: "szt", name: "Sztokholm",  x: 520, y: 85,  produces: "futra",     demands: "zelazo" },
+  ];
+
+  // [cityA, cityB, dni podróży]
+  const ROUTES = [
+    ["lis","mad",1], ["mad","par",3], ["par","lon",2], ["lon","ams",2],
+    ["par","ams",2], ["ams","ham",2], ["ham","gda",2], ["ham","ber",1],
+    ["ber","gda",2], ["ber","war",2], ["gda","war",2], ["ber","wie",2],
+    ["war","wie",3], ["wie","wen",2], ["wen","rzy",2], ["ham","szt",3],
+    ["gda","szt",2],
+  ];
+
+  const START_CITY = "ams";
+  const START_GOLD = 500;
+  const MAX_DAYS = 40;
+  const CARGO_CAPACITY = 100;
+
+  // ---------- Stan gry ----------
+
+  let state = null;
+
+  function goodById(id) { return GOODS.find(g => g.id === id); }
+  function cityById(id) { return CITIES.find(c => c.id === id); }
+
+  function neighborsOf(cityId) {
+    const result = [];
+    for (const [a, b, days] of ROUTES) {
+      if (a === cityId) result.push({ id: b, days });
+      else if (b === cityId) result.push({ id: a, days });
+    }
+    return result;
+  }
+
+  function initPrices() {
+    const prices = {};
+    for (const city of CITIES) {
+      prices[city.id] = {};
+      for (const good of GOODS) {
+        let mult = 1 + (Math.random() * 0.2 - 0.1);
+        if (good.id === city.produces) mult *= 0.55;
+        else if (good.id === city.demands) mult *= 1.7;
+        prices[city.id][good.id] = Math.max(2, Math.round(good.base * mult));
+      }
+    }
+    return prices;
+  }
+
+  function newGame() {
+    state = {
+      day: 1,
+      gold: START_GOLD,
+      city: START_CITY,
+      cargo: {},
+      prices: initPrices(),
+      log: [],
+      over: false,
+    };
+    log(`Wyruszasz z miasta ${cityById(START_CITY).name} z ${START_GOLD} sztukami złota.`, "travel");
+    render();
+  }
+
+  function cargoTotal() {
+    return Object.values(state.cargo).reduce((a, b) => a + b, 0);
+  }
+
+  function log(msg, cls) {
+    state.log.unshift({ msg, cls: cls || "" });
+    if (state.log.length > 80) state.log.pop();
+  }
+
+  // ---------- Wahania cen ----------
+
+  function driftPrices(days) {
+    for (const city of CITIES) {
+      for (const good of GOODS) {
+        let p = state.prices[city.id][good.id];
+        for (let i = 0; i < days; i++) {
+          const change = (Math.random() * 0.16 - 0.08);
+          p = p * (1 + change);
+        }
+        // delikatny powrót do bazy specjalizacji miasta, żeby ceny nie eksplodowały
+        let target = good.base;
+        if (good.id === city.produces) target *= 0.55;
+        else if (good.id === city.demands) target *= 1.7;
+        p = p + (target - p) * 0.05 * days;
+        state.prices[city.id][good.id] = Math.max(2, Math.round(p));
+      }
+    }
+  }
+
+  // ---------- Akcje gracza ----------
+
+  function buy(goodId, qty) {
+    if (state.over) return;
+    const price = state.prices[state.city][goodId];
+    const free = CARGO_CAPACITY - cargoTotal();
+    qty = Math.min(qty, free, Math.floor(state.gold / price));
+    if (qty <= 0) return;
+    const cost = qty * price;
+    state.gold -= cost;
+    state.cargo[goodId] = (state.cargo[goodId] || 0) + qty;
+    log(`Kupiono ${qty}× ${goodById(goodId).name} za ${cost} złota.`, "trade");
+    // niewielki wpływ zakupu na cenę lokalną
+    state.prices[state.city][goodId] = Math.round(price * (1 + Math.min(0.25, qty / 400)));
+    render();
+  }
+
+  function sell(goodId, qty) {
+    if (state.over) return;
+    const owned = state.cargo[goodId] || 0;
+    qty = Math.min(qty, owned);
+    if (qty <= 0) return;
+    const price = state.prices[state.city][goodId];
+    const income = qty * price;
+    state.gold += income;
+    state.cargo[goodId] = owned - qty;
+    if (state.cargo[goodId] === 0) delete state.cargo[goodId];
+    log(`Sprzedano ${qty}× ${goodById(goodId).name} za ${income} złota.`, "trade");
+    state.prices[state.city][goodId] = Math.max(2, Math.round(price * (1 - Math.min(0.25, qty / 400))));
+    render();
+  }
+
+  function travel(destId, days) {
+    if (state.over) return;
+    const dest = cityById(destId);
+    state.city = destId;
+    state.day += days;
+    driftPrices(days);
+    log(`Podróż do miasta ${dest.name} (${days} dni).`, "travel");
+
+    // losowe wydarzenie w trakcie podróży
+    const roll = Math.random();
+    if (roll < 0.12 && cargoTotal() > 0) {
+      const goodIds = Object.keys(state.cargo);
+      const hitGood = goodIds[Math.floor(Math.random() * goodIds.length)];
+      const lost = Math.max(1, Math.ceil(state.cargo[hitGood] * 0.3));
+      state.cargo[hitGood] -= lost;
+      if (state.cargo[hitGood] <= 0) delete state.cargo[hitGood];
+      log(`Napad rozbójników na trasie! Straciłeś ${lost}× ${goodById(hitGood).name}.`, "event");
+    } else if (roll < 0.20) {
+      const toll = Math.min(state.gold, 10 + Math.floor(Math.random() * 30));
+      state.gold -= toll;
+      log(`Opłata drogowa na granicy: -${toll} złota.`, "event");
+    } else if (roll < 0.26) {
+      const bonus = 15 + Math.floor(Math.random() * 40);
+      state.gold += bonus;
+      log(`Znalazłeś porzucony skarb podróżny: +${bonus} złota!`, "event");
+    }
+
+    if (state.day >= MAX_DAYS) {
+      endGame();
+    }
+    render();
+  }
+
+  function liquidationValue() {
+    let v = 0;
+    for (const [goodId, qty] of Object.entries(state.cargo)) {
+      v += qty * state.prices[state.city][goodId];
+    }
+    return v;
+  }
+
+  function endGame() {
+    state.over = true;
+    const score = state.gold + liquidationValue();
+    document.getElementById("goCity").textContent = cityById(state.city).name;
+    document.getElementById("goScore").textContent = score + " złota";
+    let rank = "Terminator";
+    if (score >= 4000) rank = "Legenda Hanzy";
+    else if (score >= 2500) rank = "Kupiec Wielki";
+    else if (score >= 1200) rank = "Doświadczony Handlarz";
+    else if (score >= START_GOLD) rank = "Skromny Zysk";
+    document.getElementById("goRank").textContent = "Tytuł: " + rank;
+    document.getElementById("gameOver").style.display = "flex";
+  }
+
+  // ---------- Renderowanie ----------
+
+  const svg = document.getElementById("map");
+
+  function buildMapOnce() {
+    svg.innerHTML = "";
+    for (const [a, b] of ROUTES) {
+      const ca = cityById(a), cb = cityById(b);
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", ca.x); line.setAttribute("y1", ca.y);
+      line.setAttribute("x2", cb.x); line.setAttribute("y2", cb.y);
+      line.setAttribute("class", "route-line");
+      line.dataset.a = a; line.dataset.b = b;
+      svg.appendChild(line);
+    }
+    for (const city of CITIES) {
+      const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      dot.setAttribute("cx", city.x); dot.setAttribute("cy", city.y);
+      dot.setAttribute("r", 7);
+      dot.setAttribute("class", "city-dot");
+      dot.dataset.city = city.id;
+      dot.addEventListener("click", () => onCityClick(city.id));
+      svg.appendChild(dot);
+
+      const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      label.setAttribute("x", city.x + 10);
+      label.setAttribute("y", city.y + 4);
+      label.setAttribute("class", "city-label");
+      label.dataset.city = city.id;
+      label.textContent = city.name;
+      svg.appendChild(label);
+    }
+  }
+
+  function onCityClick(cityId) {
+    if (state.over || cityId === state.city) return;
+    const neighbors = neighborsOf(state.city);
+    const link = neighbors.find(n => n.id === cityId);
+    if (!link) return;
+    travel(cityId, link.days);
+  }
+
+  function render() {
+    document.getElementById("stDay").textContent = `${state.day} / ${MAX_DAYS}`;
+    document.getElementById("stGold").textContent = state.gold;
+    document.getElementById("stCargo").textContent = `${cargoTotal()} / ${CARGO_CAPACITY}`;
+    document.getElementById("stCity").textContent = cityById(state.city).name;
+    document.getElementById("marketCity").textContent = cityById(state.city).name;
+
+    const neighbors = neighborsOf(state.city).map(n => n.id);
+
+    for (const city of CITIES) {
+      const dot = svg.querySelector(`circle[data-city="${city.id}"]`);
+      const label = svg.querySelector(`text[data-city="${city.id}"]`);
+      dot.classList.remove("current", "reachable", "far");
+      label.classList.remove("current");
+      if (city.id === state.city) {
+        dot.classList.add("current");
+        label.classList.add("current");
+      } else if (neighbors.includes(city.id) && !state.over) {
+        dot.classList.add("reachable");
+      } else {
+        dot.classList.add("far");
+      }
+    }
+    for (const [a, b] of ROUTES) {
+      const line = svg.querySelector(`line[data-a="${a}"][data-b="${b}"]`);
+      const touchesCurrent = a === state.city || b === state.city;
+      line.classList.toggle("reachable", touchesCurrent && !state.over);
+    }
+
+    const hint = neighbors.length
+      ? "Sąsiednie miasta: " + neighbors.map(id => {
+          const link = neighborsOf(state.city).find(n => n.id === id);
+          return `${cityById(id).name} (${link.days} dni)`;
+        }).join(", ")
+      : "";
+    document.getElementById("travelHint").textContent = state.over ? "Podróż dobiegła końca." : hint;
+
+    const tbody = document.getElementById("marketBody");
+    tbody.innerHTML = "";
+    for (const good of GOODS) {
+      const price = state.prices[state.city][good.id];
+      const owned = state.cargo[good.id] || 0;
+      const tr = document.createElement("tr");
+
+      const tdName = document.createElement("td");
+      tdName.textContent = good.name;
+
+      const tdPrice = document.createElement("td");
+      tdPrice.className = "num";
+      tdPrice.textContent = price;
+
+      const tdOwned = document.createElement("td");
+      tdOwned.className = "num";
+      tdOwned.textContent = owned;
+
+      const tdBtns = document.createElement("td");
+      const row = document.createElement("div");
+      row.className = "btnrow";
+
+      const buyBtn = document.createElement("button");
+      buyBtn.textContent = "Kup 10";
+      buyBtn.disabled = state.over || state.gold < price || cargoTotal() >= CARGO_CAPACITY;
+      buyBtn.addEventListener("click", () => buy(good.id, 10));
+
+      const sellBtn = document.createElement("button");
+      sellBtn.textContent = "Sprzedaj";
+      sellBtn.disabled = state.over || owned <= 0;
+      sellBtn.addEventListener("click", () => sell(good.id, owned));
+
+      row.appendChild(buyBtn);
+      row.appendChild(sellBtn);
+      tdBtns.appendChild(row);
+
+      tr.appendChild(tdName);
+      tr.appendChild(tdPrice);
+      tr.appendChild(tdOwned);
+      tr.appendChild(tdBtns);
+      tbody.appendChild(tr);
+    }
+
+    const logDiv = document.getElementById("log");
+    logDiv.innerHTML = "";
+    for (const entry of state.log) {
+      const d = document.createElement("div");
+      d.className = entry.cls;
+      d.textContent = entry.msg;
+      logDiv.appendChild(d);
+    }
+  }
+
+  document.getElementById("btnRestart").addEventListener("click", () => {
+    document.getElementById("gameOver").style.display = "none";
+    newGame();
+  });
+  document.getElementById("btnRestart2").addEventListener("click", () => {
+    document.getElementById("gameOver").style.display = "none";
+    newGame();
+  });
+
+  buildMapOnce();
+  newGame();
+})();
+</script>
+</body>
+</html>
