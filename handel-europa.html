@@ -3,155 +3,269 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Handel Europa — gra strategiczna</title>
+<title>Handel Europa — kupiecka gra szlaków</title>
 <style>
   :root {
-    --bg: #0f1a24;
-    --panel: #16283a;
-    --panel2: #1d3348;
-    --line: #2b4a63;
-    --text: #e7eef5;
-    --muted: #93a9bd;
-    --gold: #e8c15a;
-    --good: #5fbf7f;
-    --bad: #d9686a;
-    --accent: #4fa3e0;
+    color-scheme: light dark;
+    --paper: #e9ddc2;
+    --paper-deep: #ddcca4;
+    --panel: #f1e6cc;
+    --ink: #241b10;
+    --ink-soft: #6b5c41;
+    --brass: #9c6f28;
+    --brass-bright: #b8863a;
+    --verdigris: #3f7d72;
+    --rust: #96432f;
+    --line: #c6b587;
+    --shadow: rgba(36, 27, 16, 0.28);
   }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0f2130;
+      --paper-deep: #0a1720;
+      --panel: #16293a;
+      --ink: #e8ddc0;
+      --ink-soft: #93a4ac;
+      --brass: #cf9f3f;
+      --brass-bright: #e0b356;
+      --verdigris: #5fab9d;
+      --rust: #c1614a;
+      --line: #2a4658;
+      --shadow: rgba(0, 0, 0, 0.55);
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #0f2130; --paper-deep: #0a1720; --panel: #16293a;
+    --ink: #e8ddc0; --ink-soft: #93a4ac; --brass: #cf9f3f; --brass-bright: #e0b356;
+    --verdigris: #5fab9d; --rust: #c1614a; --line: #2a4658; --shadow: rgba(0,0,0,0.55);
+  }
+  :root[data-theme="light"] {
+    --paper: #e9ddc2; --paper-deep: #ddcca4; --panel: #f1e6cc;
+    --ink: #241b10; --ink-soft: #6b5c41; --brass: #9c6f28; --brass-bright: #b8863a;
+    --verdigris: #3f7d72; --rust: #96432f; --line: #c6b587; --shadow: rgba(36,27,16,0.28);
+  }
+
   * { box-sizing: border-box; }
-  html, body {
-    margin: 0; padding: 0; height: 100%;
-    background: var(--bg); color: var(--text);
-    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    background:
+      radial-gradient(ellipse at 20% -10%, color-mix(in srgb, var(--brass) 10%, transparent), transparent 55%),
+      var(--paper-deep);
+    color: var(--ink);
+    font-family: -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   }
-  h1 { font-size: 1.3rem; margin: 0 0 4px; }
-  .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 14px; }
+  .serif {
+    font-family: "Iowan Old Style", "Palatino Linotype", "URW Palladio L", Georgia, "Times New Roman", serif;
+  }
+  .eyebrow {
+    font-family: -apple-system, "Segoe UI", Arial, sans-serif;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--ink-soft);
+  }
+
+  header.cartouche {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 26px 20px 14px;
+    text-align: center;
+  }
+  header.cartouche h1 {
+    font-size: clamp(1.5rem, 3vw, 2.1rem);
+    letter-spacing: 0.05em;
+    margin: 4px 0 6px;
+    text-wrap: balance;
+  }
+  header.cartouche .rule {
+    width: 140px; height: 2px; margin: 10px auto;
+    background: linear-gradient(90deg, transparent, var(--brass), transparent);
+  }
+  header.cartouche .tagline {
+    color: var(--ink-soft);
+    font-size: 0.92rem;
+    max-width: 46ch;
+    margin: 0 auto;
+  }
 
   #app {
     display: grid;
     grid-template-columns: 1.3fr 1fr;
-    gap: 16px;
-    max-width: 1280px;
+    gap: 18px;
+    max-width: 1180px;
     margin: 0 auto;
-    padding: 18px;
+    padding: 0 20px 28px;
   }
-  @media (max-width: 950px) {
+  @media (max-width: 900px) {
     #app { grid-template-columns: 1fr; }
   }
 
   .panel {
     background: var(--panel);
     border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 14px;
+    border-radius: 4px;
+    box-shadow: 0 10px 26px -14px var(--shadow), inset 0 0 0 1px color-mix(in srgb, var(--brass) 12%, transparent);
+    padding: 16px;
+    position: relative;
+  }
+  .panel::before {
+    content: ""; position: absolute; inset: 5px;
+    border: 1px solid color-mix(in srgb, var(--brass) 35%, transparent);
+    border-radius: 2px; pointer-events: none;
   }
 
-  #mapWrap { position: relative; }
-  svg { width: 100%; height: auto; display: block; background: #0c1721; border-radius: 8px; }
-  .route-line { stroke: #2b4a63; stroke-width: 2; }
-  .route-line.reachable { stroke: var(--accent); stroke-width: 2.5; }
-  .city-dot { stroke: #0c1721; stroke-width: 2; cursor: pointer; transition: r 0.15s; }
-  .city-dot:hover { r: 10; }
-  .city-dot.current { fill: var(--gold); }
-  .city-dot.reachable { fill: var(--accent); }
-  .city-dot.far { fill: #3a5062; cursor: not-allowed; }
-  .city-label { fill: var(--text); font-size: 12px; pointer-events: none; user-select: none; }
-  .city-label.current { fill: var(--gold); font-weight: bold; }
+  .section-title {
+    font-size: 0.72rem; margin: 0 0 10px;
+    color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.14em;
+  }
 
-  .statbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  #mapWrap svg {
+    width: 100%; height: auto; display: block; border-radius: 3px;
+    background:
+      repeating-linear-gradient(0deg, color-mix(in srgb, var(--ink) 5%, transparent) 0 1px, transparent 1px 42px),
+      repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 5%, transparent) 0 1px, transparent 1px 42px),
+      radial-gradient(ellipse at 70% 10%, color-mix(in srgb, var(--verdigris) 10%, transparent), transparent 60%),
+      var(--paper);
+  }
+  .route-line { stroke: var(--line); stroke-width: 1.6; stroke-dasharray: 1 5; stroke-linecap: round; }
+  .route-line.reachable { stroke: var(--verdigris); stroke-width: 2.2; stroke-dasharray: none; }
+  .city-dot { stroke: var(--ink); stroke-width: 1.2; fill: var(--paper-deep); cursor: pointer; }
+  .city-dot.current { fill: var(--brass-bright); stroke: var(--ink); }
+  .city-dot.reachable { fill: var(--verdigris); cursor: pointer; }
+  .city-dot.far { fill: color-mix(in srgb, var(--ink-soft) 40%, var(--paper-deep)); cursor: not-allowed; }
+  .city-dot:focus-visible { outline: 2px solid var(--brass-bright); outline-offset: 2px; }
+  .city-label {
+    fill: var(--ink); font-size: 11.5px; font-family: "Iowan Old Style", Georgia, serif;
+    pointer-events: none; user-select: none;
+  }
+  .city-label.current { fill: var(--brass-bright); font-weight: 700; }
+  .compass { opacity: 0.55; }
+  .compass line, .compass circle { stroke: var(--ink-soft); }
+
+  #travelHint { font-size: 0.8rem; color: var(--ink-soft); margin-top: 10px; min-height: 1.2em; }
+
+  .statrail { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  @media (max-width: 480px) { .statrail { grid-template-columns: 1fr 1fr; } }
   .stat {
-    background: var(--panel2); border: 1px solid var(--line);
-    border-radius: 8px; padding: 8px 12px; min-width: 90px;
+    background: var(--paper); border: 1px solid var(--line); border-radius: 3px;
+    padding: 9px 10px; text-align: center;
   }
-  .stat .label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-  .stat .value { font-size: 1.15rem; font-weight: 600; }
-  .stat .value.gold { color: var(--gold); }
+  .stat .label { font-size: 0.62rem; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.1em; }
+  .stat .value { font-family: "Iowan Old Style", Georgia, serif; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+  .stat .value.gold { color: var(--brass-bright); }
 
-  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-  th, td { padding: 6px 4px; text-align: left; border-bottom: 1px solid var(--line); }
-  th { color: var(--muted); font-weight: 500; font-size: 0.75rem; text-transform: uppercase; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+  th, td { padding: 7px 5px; text-align: left; border-bottom: 1px solid var(--line); }
+  th {
+    color: var(--ink-soft); font-weight: 500; font-size: 0.66rem;
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
   td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .trend-up { color: var(--bad); }
-  .trend-down { color: var(--good); }
+  .price-cell { display: inline-flex; align-items: center; gap: 4px; }
+  .trend-up { color: var(--rust); }
+  .trend-down { color: var(--verdigris); }
+  .trend-flat { color: var(--ink-soft); }
 
   button {
-    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
-    border-radius: 6px; padding: 4px 9px; font-size: 0.8rem; cursor: pointer;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 3px; padding: 4px 10px; font-size: 0.76rem; cursor: pointer;
+    font-family: inherit; letter-spacing: 0.02em;
   }
-  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:hover:not(:disabled) { border-color: var(--brass); color: var(--brass-bright); }
+  button:focus-visible { outline: 2px solid var(--brass-bright); outline-offset: 1px; }
   button:disabled { opacity: 0.35; cursor: not-allowed; }
   .btnrow { display: flex; gap: 4px; justify-content: flex-end; }
 
   #log {
-    height: 150px; overflow-y: auto; font-size: 0.82rem;
-    background: #0c1721; border-radius: 6px; padding: 8px 10px;
+    height: 156px; overflow-y: auto; font-size: 0.86rem;
+    background: var(--paper); border-radius: 3px; padding: 10px 12px;
     border: 1px solid var(--line);
   }
-  #log div { margin-bottom: 4px; color: var(--muted); }
-  #log div.event { color: var(--bad); }
-  #log div.trade { color: var(--good); }
-  #log div.travel { color: var(--accent); }
+  #log div {
+    margin-bottom: 7px; padding-left: 9px; border-left: 2px solid var(--line);
+    font-family: "Iowan Old Style", Georgia, serif; font-style: italic; color: var(--ink-soft);
+  }
+  #log div.event { border-color: var(--rust); color: var(--rust); }
+  #log div.trade { border-color: var(--brass); color: var(--brass-bright); }
+  #log div.travel { border-color: var(--verdigris); color: var(--verdigris); }
 
-  .section-title { font-size: 0.95rem; margin: 0 0 8px; color: var(--muted); }
-  #travelHint { font-size: 0.8rem; color: var(--muted); margin-top: 6px; min-height: 1.2em; }
+  .logHead { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
 
   #gameOver {
-    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
-    align-items: center; justify-content: center; z-index: 10;
+    display: none; position: fixed; inset: 0;
+    background: color-mix(in srgb, var(--ink) 55%, transparent);
+    align-items: center; justify-content: center; z-index: 10; padding: 16px;
   }
   #gameOver .box {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-    padding: 28px 34px; text-align: center; max-width: 380px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 4px;
+    padding: 30px 34px; text-align: center; max-width: 380px; position: relative;
+    box-shadow: 0 20px 50px -20px var(--shadow);
   }
-  #gameOver .box h2 { color: var(--gold); margin-top: 0; }
-  #gameOver .box .score { font-size: 2rem; font-weight: 700; color: var(--gold); margin: 10px 0; }
+  #gameOver .box::before {
+    content: ""; position: absolute; inset: 6px; border: 1px solid color-mix(in srgb, var(--brass) 40%, transparent);
+    border-radius: 2px; pointer-events: none;
+  }
+  #gameOver .seal {
+    width: 54px; height: 54px; border-radius: 50%; margin: 0 auto 12px;
+    background: radial-gradient(circle at 35% 30%, var(--brass-bright), var(--brass) 70%);
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Iowan Old Style", Georgia, serif; color: var(--paper); font-size: 1.3rem;
+    box-shadow: 0 6px 14px -6px var(--shadow);
+  }
+  #gameOver .box h2 { font-family: "Iowan Old Style", Georgia, serif; margin: 0 0 6px; }
+  #gameOver .box .score {
+    font-family: "Iowan Old Style", Georgia, serif;
+    font-size: 2rem; font-variant-numeric: tabular-nums; color: var(--brass-bright); margin: 10px 0 2px;
+  }
 </style>
 </head>
 <body>
 
-<div id="app">
-  <div>
-    <h1>🗺️ Handel Europa</h1>
-    <div class="subtitle">Kupuj tanio, sprzedawaj drogo. Podróżuj po Europie i pomnóż swój majątek zanim skończą się dni.</div>
+<header class="cartouche">
+  <div class="eyebrow">Szlaki kupieckie · epoka Hanzy</div>
+  <h1 class="serif">Handel Europa</h1>
+  <div class="rule"></div>
+  <p class="tagline">Kupuj tanio, sprzedawaj drogo. Prowadź swój karawan przez porty Europy i pomnóż majątek, zanim skończą się dni podróży.</p>
+</header>
 
-    <div class="panel" id="mapWrap">
-      <div class="section-title">Mapa szlaków handlowych</div>
-      <svg id="map" viewBox="0 0 640 520"></svg>
-      <div id="travelHint">Kliknij podświetlone miasto, aby do niego podróżować.</div>
-    </div>
+<div id="app">
+  <div class="panel" id="mapWrap">
+    <div class="section-title">Mapa szlaków handlowych</div>
+    <svg id="map" viewBox="0 0 640 520" role="img" aria-label="Mapa miast i szlaków handlowych Europy"></svg>
+    <div id="travelHint">Kliknij podświetlone miasto, aby do niego podróżować.</div>
   </div>
 
-  <div>
-    <div class="panel">
-      <div class="statbar">
-        <div class="stat"><div class="label">Dzień</div><div class="value" id="stDay">1 / 40</div></div>
-        <div class="stat"><div class="label">Złoto</div><div class="value gold" id="stGold">500</div></div>
-        <div class="stat"><div class="label">Ładunek</div><div class="value" id="stCargo">0 / 100</div></div>
-        <div class="stat"><div class="label">Miasto</div><div class="value" id="stCity">—</div></div>
-      </div>
-
-      <div class="section-title">Rynek — <span id="marketCity"></span></div>
-      <table>
-        <thead>
-          <tr><th>Towar</th><th class="num">Cena</th><th class="num">Masz</th><th></th></tr>
-        </thead>
-        <tbody id="marketBody"></tbody>
-      </table>
-
-      <div style="margin-top:14px; display:flex; justify-content: space-between; align-items:center;">
-        <div class="section-title" style="margin:0;">Dziennik</div>
-        <button id="btnRestart">Nowa gra</button>
-      </div>
-      <div id="log"></div>
+  <div class="panel">
+    <div class="statrail">
+      <div class="stat"><div class="label">Dzień</div><div class="value" id="stDay">1 / 40</div></div>
+      <div class="stat"><div class="label">Złoto</div><div class="value gold" id="stGold">500</div></div>
+      <div class="stat"><div class="label">Ładunek</div><div class="value" id="stCargo">0 / 100</div></div>
+      <div class="stat"><div class="label">Port</div><div class="value" id="stCity">—</div></div>
     </div>
+
+    <div class="section-title">Rynek — <span id="marketCity" class="serif"></span></div>
+    <table>
+      <thead>
+        <tr><th>Towar</th><th class="num">Cena</th><th class="num">Masz</th><th></th></tr>
+      </thead>
+      <tbody id="marketBody"></tbody>
+    </table>
+
+    <div class="logHead">
+      <div class="section-title" style="margin:0;">Dziennik pokładowy</div>
+      <button id="btnRestart">Nowa gra</button>
+    </div>
+    <div id="log"></div>
   </div>
 </div>
 
 <div id="gameOver">
   <div class="box">
+    <div class="seal">⚓</div>
     <h2>Koniec podróży</h2>
-    <div>Kupiec zakończył handel w mieście <b id="goCity"></b>.</div>
+    <div>Kupiec zakończył handel w porcie <b id="goCity"></b>.</div>
     <div class="score" id="goScore"></div>
-    <div id="goRank" style="color:var(--muted); margin-bottom:14px;"></div>
+    <div id="goRank" style="color:var(--ink-soft); margin-bottom:16px;"></div>
     <button id="btnRestart2">Zagraj ponownie</button>
   </div>
 </div>
@@ -219,31 +333,44 @@
     return result;
   }
 
+  function setPrice(cityId, goodId, newPrice) {
+    const old = state.prices[cityId][goodId];
+    newPrice = Math.max(2, Math.round(newPrice));
+    if (old !== undefined && newPrice !== old) {
+      state.trend[cityId][goodId] = newPrice > old ? "up" : "down";
+    }
+    state.prices[cityId][goodId] = newPrice;
+  }
+
   function initPrices() {
     const prices = {};
+    const trend = {};
     for (const city of CITIES) {
       prices[city.id] = {};
+      trend[city.id] = {};
       for (const good of GOODS) {
         let mult = 1 + (Math.random() * 0.2 - 0.1);
         if (good.id === city.produces) mult *= 0.55;
         else if (good.id === city.demands) mult *= 1.7;
         prices[city.id][good.id] = Math.max(2, Math.round(good.base * mult));
+        trend[city.id][good.id] = "flat";
       }
     }
-    return prices;
+    return { prices, trend };
   }
 
   function newGame() {
+    const { prices, trend } = initPrices();
     state = {
       day: 1,
       gold: START_GOLD,
       city: START_CITY,
       cargo: {},
-      prices: initPrices(),
+      prices, trend,
       log: [],
       over: false,
     };
-    log(`Wyruszasz z miasta ${cityById(START_CITY).name} z ${START_GOLD} sztukami złota.`, "travel");
+    log(`Wyruszasz z portu ${cityById(START_CITY).name} z ${START_GOLD} sztukami złota.`, "travel");
     render();
   }
 
@@ -271,7 +398,7 @@
         if (good.id === city.produces) target *= 0.55;
         else if (good.id === city.demands) target *= 1.7;
         p = p + (target - p) * 0.05 * days;
-        state.prices[city.id][good.id] = Math.max(2, Math.round(p));
+        setPrice(city.id, good.id, p);
       }
     }
   }
@@ -288,8 +415,7 @@
     state.gold -= cost;
     state.cargo[goodId] = (state.cargo[goodId] || 0) + qty;
     log(`Kupiono ${qty}× ${goodById(goodId).name} za ${cost} złota.`, "trade");
-    // niewielki wpływ zakupu na cenę lokalną
-    state.prices[state.city][goodId] = Math.round(price * (1 + Math.min(0.25, qty / 400)));
+    setPrice(state.city, goodId, price * (1 + Math.min(0.25, qty / 400)));
     render();
   }
 
@@ -304,7 +430,7 @@
     state.cargo[goodId] = owned - qty;
     if (state.cargo[goodId] === 0) delete state.cargo[goodId];
     log(`Sprzedano ${qty}× ${goodById(goodId).name} za ${income} złota.`, "trade");
-    state.prices[state.city][goodId] = Math.max(2, Math.round(price * (1 - Math.min(0.25, qty / 400))));
+    setPrice(state.city, goodId, price * (1 - Math.min(0.25, qty / 400)));
     render();
   }
 
@@ -314,7 +440,7 @@
     state.city = destId;
     state.day += days;
     driftPrices(days);
-    log(`Podróż do miasta ${dest.name} (${days} dni).`, "travel");
+    log(`Podróż do portu ${dest.name} (${days} dni).`, "travel");
 
     // losowe wydarzenie w trakcie podróży
     const roll = Math.random();
@@ -366,12 +492,40 @@
   // ---------- Renderowanie ----------
 
   const svg = document.getElementById("map");
+  const SVGNS = "http://www.w3.org/2000/svg";
+
+  function drawCompass() {
+    const g = document.createElementNS(SVGNS, "g");
+    g.setAttribute("class", "compass");
+    g.setAttribute("transform", "translate(578,470)");
+    const circle = document.createElementNS(SVGNS, "circle");
+    circle.setAttribute("r", 26);
+    circle.setAttribute("fill", "none");
+    circle.setAttribute("stroke-width", "1");
+    g.appendChild(circle);
+    [0, 90, 180, 270].forEach(deg => {
+      const line = document.createElementNS(SVGNS, "line");
+      const rad = (deg - 90) * Math.PI / 180;
+      line.setAttribute("x1", 0); line.setAttribute("y1", 0);
+      line.setAttribute("x2", Math.cos(rad) * 26); line.setAttribute("y2", Math.sin(rad) * 26);
+      line.setAttribute("stroke-width", deg === 0 ? "1.4" : "0.8");
+      g.appendChild(line);
+    });
+    const n = document.createElementNS(SVGNS, "text");
+    n.setAttribute("x", 0); n.setAttribute("y", -32);
+    n.setAttribute("text-anchor", "middle");
+    n.setAttribute("class", "city-label");
+    n.setAttribute("font-size", "10");
+    n.textContent = "N";
+    g.appendChild(n);
+    svg.appendChild(g);
+  }
 
   function buildMapOnce() {
     svg.innerHTML = "";
     for (const [a, b] of ROUTES) {
       const ca = cityById(a), cb = cityById(b);
-      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      const line = document.createElementNS(SVGNS, "line");
       line.setAttribute("x1", ca.x); line.setAttribute("y1", ca.y);
       line.setAttribute("x2", cb.x); line.setAttribute("y2", cb.y);
       line.setAttribute("class", "route-line");
@@ -379,15 +533,21 @@
       svg.appendChild(line);
     }
     for (const city of CITIES) {
-      const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      const dot = document.createElementNS(SVGNS, "circle");
       dot.setAttribute("cx", city.x); dot.setAttribute("cy", city.y);
       dot.setAttribute("r", 7);
       dot.setAttribute("class", "city-dot");
+      dot.setAttribute("tabindex", "0");
+      dot.setAttribute("role", "button");
+      dot.setAttribute("aria-label", "Podróżuj do " + city.name);
       dot.dataset.city = city.id;
       dot.addEventListener("click", () => onCityClick(city.id));
+      dot.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onCityClick(city.id); }
+      });
       svg.appendChild(dot);
 
-      const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      const label = document.createElementNS(SVGNS, "text");
       label.setAttribute("x", city.x + 10);
       label.setAttribute("y", city.y + 4);
       label.setAttribute("class", "city-label");
@@ -395,6 +555,7 @@
       label.textContent = city.name;
       svg.appendChild(label);
     }
+    drawCompass();
   }
 
   function onCityClick(cityId) {
@@ -435,7 +596,7 @@
     }
 
     const hint = neighbors.length
-      ? "Sąsiednie miasta: " + neighbors.map(id => {
+      ? "Sąsiednie porty: " + neighbors.map(id => {
           const link = neighborsOf(state.city).find(n => n.id === id);
           return `${cityById(id).name} (${link.days} dni)`;
         }).join(", ")
@@ -446,6 +607,7 @@
     tbody.innerHTML = "";
     for (const good of GOODS) {
       const price = state.prices[state.city][good.id];
+      const trend = state.trend[state.city][good.id];
       const owned = state.cargo[good.id] || 0;
       const tr = document.createElement("tr");
 
@@ -454,7 +616,14 @@
 
       const tdPrice = document.createElement("td");
       tdPrice.className = "num";
-      tdPrice.textContent = price;
+      const priceWrap = document.createElement("span");
+      priceWrap.className = "price-cell";
+      const arrow = document.createElement("span");
+      arrow.className = trend === "up" ? "trend-up" : trend === "down" ? "trend-down" : "trend-flat";
+      arrow.textContent = trend === "up" ? "▲" : trend === "down" ? "▼" : "—";
+      priceWrap.appendChild(document.createTextNode(price + " "));
+      priceWrap.appendChild(arrow);
+      tdPrice.appendChild(priceWrap);
 
       const tdOwned = document.createElement("td");
       tdOwned.className = "num";
